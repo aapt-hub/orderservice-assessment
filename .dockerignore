@@ -1,5 +1,8 @@
 bin/
 obj/
+TestResults/
+**/bin/
+**/obj/
 .git/
 .gitignore
 Dockerfile
