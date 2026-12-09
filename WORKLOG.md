@@ -46,3 +46,7 @@ Running 3 replicas behind a load balancer requires multiple instances across hos
 - Dispatched `ci.yml` on `main` with `redeploy_only=true` and `image_tag=028cc51` in runs `48238925858` and `48241377538`.
 - Confirmed `format-build-test-deps`, `docker-build-and-scan`, and `push-to-ghcr` were skipped while `deploy` ran and failed at `docker pull ghcr.io/aapt-hub/orderservice:028cc51` (`not found`) because tag `028cc51` was not present in GHCR (and `docker push` from `arc02` failed with `unauthenticated`), leaving `orderservice-prod` untouched and skipping endpoint verification.
 - Noted non-blocking Node.js 20 deprecation warnings where actions are forced onto Node.js 24 (`docker/login-action@v3` in `deploy`).
+
+### 5. Final YAML Indentation & `workflow_dispatch` Redeploy Verification
+- Fixed `with:` block indentation in `.github/workflows/ci.yml` (commit `c735ce3`); push run `48243470771` succeeded in `2m 2s` with 2 artifacts and published image tag `c735ce339f133827c47145591678c9fda3a18eb1` to GHCR.
+- Verified `workflow_dispatch` with `redeploy_only=true` and `image_tag=c735ce339f133827c47145591678c9fda3a18eb1` in run `48244689503` (`deploy` succeeded in `14s`; `format-build-test-deps`, `docker-build-and-scan`, and `push-to-ghcr` skipped), with a non-blocking Node.js 20 to Node.js 24 runner notice on `docker/login-action@v3`.
