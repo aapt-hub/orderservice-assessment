@@ -50,3 +50,11 @@ Running 3 replicas behind a load balancer requires multiple instances across hos
 ### 11. Final YAML Indentation & `workflow_dispatch` Redeploy Verification
 - Fixed `with:` block indentation in `.github/workflows/ci.yml` (commit `c735ce3`); push run `48243470771` succeeded in `2m 2s` with 2 artifacts and published image tag `c735ce339f133827c47145591678c9fda3a18eb1` to GHCR.
 - Verified `workflow_dispatch` with `redeploy_only=true` and `image_tag=c735ce339f133827c47145591678c9fda3a18eb1` in run `48244689503` (`deploy` succeeded in `14s`; `format-build-test-deps`, `docker-build-and-scan`, and `push-to-ghcr` skipped), with a non-blocking Node.js 20 to Node.js 24 runner notice on `docker/login-action@v3`.
+
+## 12. Endpoint Integration Tests, Build Hygiene, and Final Verification
+
+- Exposed `public partial class Program` in `Program.cs` and excluded `OrderService.Tests/**` from `OrderService.csproj` compilation so `OrderService.csproj` builds cleanly while test code compiles in `OrderService.Tests`.
+- Added `OrderService.Tests` targeting `net8.0` with `Microsoft.AspNetCore.Mvc.Testing` (`8.*`) and xUnit integration tests in `OrderService.Tests/EndpointTests.cs` covering `GET /health` (`200 OK`, `status == "healthy"`) and `GET /version` (`200 OK`, `application == "OrderService"` and `APP_VERSION` handling).
+- Updated `.gitignore` (`d62f059`, `6883986`) to exclude `bin/`, `obj/`, `TestResults/`, `**/bin/`, and `**/obj/`, and removed tracked build outputs from Git history on `main`.
+- Updated `.dockerignore` (`191be79`) to exclude `TestResults/`, `**/bin/`, and `**/obj/` from the Docker build context.
+- Verified `dotnet format --verify-no-changes`, `dotnet build -c Release`, `dotnet test -c Release --no-build` (2 passed, 0 failed), and a local multi-stage `docker build` (`orderservice-local-check`), then confirmed `orderservice-prod` is running on port `8080` (`200 OK` on `/health` and `/version`) with repository `HEAD` at `191be79c39aa4833082b4648e1bb8eb386316f93`.
