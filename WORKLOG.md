@@ -1,0 +1,43 @@
+# OrderService Technical Assessment — WORKLOG
+
+## Environment & Scope
+- **Host:** `arc02` Linux environment (`aapt-hub/orderservice-assessment` on GitHub).
+- **Service:** .NET 8 Web API exposing `GET /health` and `GET /version` (`APP_VERSION`, defaulting to `"dev"`).
+- **Security & CI:** Multi-stage `Dockerfile` (`appuser`, UID `10001`, port `8080`, targeted Debian runtime package updates), GitHub Actions `.github/workflows/ci.yml`, and Trivy (`v0.35.0`).
+
+## Running Log: Commands, Decisions, What Didn't Work & Trade-offs
+
+### 1. Repository & Initial CI Run
+- Initialized Git on `main`, set Git author identity after the initial commit failed on missing author config, and pushed commit `52d8216`.
+- CI #1 (`52d8216`) failed in 43s due to missing `aquasecurity/trivy-action@0.28.0`. Switching to `@v0.35.0` (commit `028cc51`) resolved it and CI #2 passed in 2m 41s. Trade-off: `@v0.35.0` is valid and clean, while pinning a full commit SHA gives stronger immutability.
+
+### 2. Vulnerability Scan Demo (`Newtonsoft.Json` 9.0.1 -> 13.0.1)
+- `dotnet` was not installed directly on the `arc02` host shell, and an accidental `docker run` without an image argument pulled `bash:latest` instead of `mcr.microsoft.com/dotnet/sdk:8.0`.
+- Ran SDK commands inside `mcr.microsoft.com/dotnet/sdk:8.0` with `/root/.nuget/packages` cached in a named volume and the repo mounted at `/src`.
+- Before (`9.0.1`): NuGet reported `High` (`GHSA-5crp-9r3c-p9vr`) and Trivy reported `1` `HIGH` finding (`CVE-2024-21907`, fixed in `13.0.1`) in `app/OrderService.deps.json` (`0` on `debian 12.15` and .NET `8.0.34` shared runtimes).
+- After (`13.0.1`): Rebuilt image and re-ran Trivy (`--severity HIGH,CRITICAL --ignore-unfixed`), reducing `app/OrderService.deps.json` findings to `0`.
+
+### 3. Pending Evidence (Not Yet Run / Not Verified)
+- Cold Docker build (`--no-cache --pull`) and Trivy scan on `arc02`: not yet run / not verified.
+- Negative CI tests on branches (formatting failure and vulnerable package Trivy gate failure skipping `deploy`): not yet run / not verified.
+- Manual `workflow_dispatch` redeploy run (`redeploy_only: true` with an existing `image_tag`): not yet run / not verified.
+
+## Written Answers
+
+### 1. Running as root & `USER appuser` changes
+Running as `root` inside a container increases host-kernel risk if a container escape or service vulnerability occurs without strong isolation. Using `USER appuser` required running `apt-get` and `useradd` (`UID 10001`, `/usr/sbin/nologin`) as root first, copying `/app` with `--chown=appuser:appuser`, switching to `USER appuser` before `ENTRYPOINT`, and binding to non-privileged port `8080`.
+
+### 2. `docker run` without restart policy or health-based rollback
+Without a restart policy, a crashed or OOM-killed container stays down until manually restarted; without health-based rollback, a container can start its process while failing `/health` and serve broken traffic. On a single host, the smallest practical improvement is adding `--restart unless-stopped` to `docker run` and verifying `/health` before cutting over or retiring the previous healthy container.
+
+### 3. Running format checks, tests, and security scans in parallel
+Parallelizing independent checks speeds up wall-clock feedback on healthy runs. However, it can waste compute/runner minutes when a fast check like formatting or unit tests would fail early, and parallel steps touching shared artifacts or caches can introduce contention or race conditions.
+
+### 4. Secrets in the pipeline & blast radius of a log leak
+Secrets live in GitHub Actions' encrypted secret store (`secrets.GITHUB_TOKEN` injected at runtime rather than hardcoded in workflow YAML). If a credential leaks into build/job logs, anyone with log read access (or compromised log storage) can use it within its granted scope—such as GHCR package push/pull if `packages: write` is enabled—requiring immediate revocation, rotation, and audit review.
+
+### 5. `--ignore-unfixed` gap & newly fixed base-image CVEs next month
+`--ignore-unfixed` avoids failing builds on CVEs without an upstream patch yet, leaving a gap once a fix is published later and existing images or cached layers aren't re-checked. Closing that gap takes scheduled scans and `--pull` rebuilds against updated base images paired with automated dependency/base-image alerts like Dependabot.
+
+### 6. Scaling to 3 replicas behind a load balancer & `Dockerfile` limits
+Running 3 replicas behind a load balancer requires multiple instances across hosts/nodes, health-checked load balancing, and externalized stateless configuration. A `Dockerfile` change alone cannot solve multi-replica traffic routing, health-based load shedding, zero-downtime rolling updates, distributed state/sessions, or shared rate limiting and observability.
