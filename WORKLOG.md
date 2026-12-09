@@ -41,3 +41,8 @@ Secrets live in GitHub Actions' encrypted secret store (`secrets.GITHUB_TOKEN` i
 
 ### 6. Scaling to 3 replicas behind a load balancer & `Dockerfile` limits
 Running 3 replicas behind a load balancer requires multiple instances across hosts/nodes, health-checked load balancing, and externalized stateless configuration. A `Dockerfile` change alone cannot solve multi-replica traffic routing, health-based load shedding, zero-downtime rolling updates, distributed state/sessions, or shared rate limiting and observability.
+
+### 4. Manual `workflow_dispatch` Redeploy Verification (`redeploy_only=true`)
+- Dispatched `ci.yml` on `main` with `redeploy_only=true` and `image_tag=028cc51` in runs `48238925858` and `48241377538`.
+- Confirmed `format-build-test-deps`, `docker-build-and-scan`, and `push-to-ghcr` were skipped while `deploy` ran and failed at `docker pull ghcr.io/aapt-hub/orderservice:028cc51` (`not found`) because tag `028cc51` was not present in GHCR (and `docker push` from `arc02` failed with `unauthenticated`), leaving `orderservice-prod` untouched and skipping endpoint verification.
+- Noted non-blocking Node.js 20 deprecation warnings where actions are forced onto Node.js 24 (`docker/login-action@v3` in `deploy`).
