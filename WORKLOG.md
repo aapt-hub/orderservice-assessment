@@ -24,29 +24,29 @@
 
 ## Written Answers
 
-### 1. Running as root & `USER appuser` changes
+### 4. Running as root & `USER appuser` changes
 Running as `root` inside a container increases host-kernel risk if a container escape or service vulnerability occurs without strong isolation. Using `USER appuser` required running `apt-get` and `useradd` (`UID 10001`, `/usr/sbin/nologin`) as root first, copying `/app` with `--chown=appuser:appuser`, switching to `USER appuser` before `ENTRYPOINT`, and binding to non-privileged port `8080`.
 
-### 2. `docker run` without restart policy or health-based rollback
+### 5. `docker run` without restart policy or health-based rollback
 Without a restart policy, a crashed or OOM-killed container stays down until manually restarted; without health-based rollback, a container can start its process while failing `/health` and serve broken traffic. On a single host, the smallest practical improvement is adding `--restart unless-stopped` to `docker run` and verifying `/health` before cutting over or retiring the previous healthy container.
 
-### 3. Running format checks, tests, and security scans in parallel
+### 6. Running format checks, tests, and security scans in parallel
 Parallelizing independent checks speeds up wall-clock feedback on healthy runs. However, it can waste compute/runner minutes when a fast check like formatting or unit tests would fail early, and parallel steps touching shared artifacts or caches can introduce contention or race conditions.
 
-### 4. Secrets in the pipeline & blast radius of a log leak
+### 7. Secrets in the pipeline & blast radius of a log leak
 Secrets live in GitHub Actions' encrypted secret store (`secrets.GITHUB_TOKEN` injected at runtime rather than hardcoded in workflow YAML). If a credential leaks into build/job logs, anyone with log read access (or compromised log storage) can use it within its granted scope—such as GHCR package push/pull if `packages: write` is enabled—requiring immediate revocation, rotation, and audit review.
 
-### 5. `--ignore-unfixed` gap & newly fixed base-image CVEs next month
+### 8. `--ignore-unfixed` gap & newly fixed base-image CVEs next month
 `--ignore-unfixed` avoids failing builds on CVEs without an upstream patch yet, leaving a gap once a fix is published later and existing images or cached layers aren't re-checked. Closing that gap takes scheduled scans and `--pull` rebuilds against updated base images paired with automated dependency/base-image alerts like Dependabot.
 
-### 6. Scaling to 3 replicas behind a load balancer & `Dockerfile` limits
+### 9. Scaling to 3 replicas behind a load balancer & `Dockerfile` limits
 Running 3 replicas behind a load balancer requires multiple instances across hosts/nodes, health-checked load balancing, and externalized stateless configuration. A `Dockerfile` change alone cannot solve multi-replica traffic routing, health-based load shedding, zero-downtime rolling updates, distributed state/sessions, or shared rate limiting and observability.
 
-### 4. Manual `workflow_dispatch` Redeploy Verification (`redeploy_only=true`)
+### 10. Manual `workflow_dispatch` Redeploy Verification (`redeploy_only=true`)
 - Dispatched `ci.yml` on `main` with `redeploy_only=true` and `image_tag=028cc51` in runs `48238925858` and `48241377538`.
 - Confirmed `format-build-test-deps`, `docker-build-and-scan`, and `push-to-ghcr` were skipped while `deploy` ran and failed at `docker pull ghcr.io/aapt-hub/orderservice:028cc51` (`not found`) because tag `028cc51` was not present in GHCR (and `docker push` from `arc02` failed with `unauthenticated`), leaving `orderservice-prod` untouched and skipping endpoint verification.
 - Noted non-blocking Node.js 20 deprecation warnings where actions are forced onto Node.js 24 (`docker/login-action@v3` in `deploy`).
 
-### 5. Final YAML Indentation & `workflow_dispatch` Redeploy Verification
+### 11. Final YAML Indentation & `workflow_dispatch` Redeploy Verification
 - Fixed `with:` block indentation in `.github/workflows/ci.yml` (commit `c735ce3`); push run `48243470771` succeeded in `2m 2s` with 2 artifacts and published image tag `c735ce339f133827c47145591678c9fda3a18eb1` to GHCR.
 - Verified `workflow_dispatch` with `redeploy_only=true` and `image_tag=c735ce339f133827c47145591678c9fda3a18eb1` in run `48244689503` (`deploy` succeeded in `14s`; `format-build-test-deps`, `docker-build-and-scan`, and `push-to-ghcr` skipped), with a non-blocking Node.js 20 to Node.js 24 runner notice on `docker/login-action@v3`.
