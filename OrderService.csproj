@@ -10,4 +10,9 @@
     <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Remove="OrderService.Tests/**" />
+    <EmbeddedResource Remove="OrderService.Tests/**" />
+    <None Remove="OrderService.Tests/**" />
+  </ItemGroup>
 </Project>
