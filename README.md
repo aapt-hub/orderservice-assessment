@@ -17,9 +17,9 @@ Containerized .NET 8 ASP.NET Core Web API (`OrderService`) built, tested, vulner
   - `docker-build-and-scan`: builds image tarball, loads image, runs blocking Trivy `HIGH`/`CRITICAL` fixable scan, and uploads `scanned-image`.
   - `push-to-ghcr`: runs on `main` pushes (`!inputs.redeploy_only`) to push `:sha` and `:latest` tags to GHCR.
   - `deploy`: runs on `main` or manual `redeploy_only`, pulls the image, idempotently stops/removes any existing `orderservice-prod` container, runs `orderservice-prod` on port `8080` with `APP_VERSION`, and verifies `/health` and `/version`.
-- Latest `main` workflow run `48599215782` (commit `3c955b5`) succeeded across all jobs.
+- Latest `main` workflow run `48599215782` succeeded across all jobs.
 
 ## Part 5 — Diagram, Worklog & Submission Artifacts
 - `docs/ci-pipeline.md`: Mermaid diagram of triggers, jobs, `needs:` edges, and gating vs. report-only steps.
 - `WORKLOG.md`: Commands, failures, fixes, container non-root and restart/health-rollback notes, and written responses on parallel vs. sequential checks, secrets and blast radius, `--ignore-unfixed` gaps for newly fixable CVEs, and scaling beyond a single `docker run` container.
-- Repository files include `.github/workflows/ci.yml`, `Dockerfile`, `.editorconfig` (where applicable), application/test source, `docs/ci-pipeline.md`, `WORKLOG.md`, and `README.md`.
+- Repository files include `.github/workflows/ci.yml`, `Dockerfile`, application/test source, `docs/ci-pipeline.md`, `WORKLOG.md`, and `README.md`.
