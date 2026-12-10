@@ -1,44 +1,23 @@
-# OrderService
+# OrderService Assessment (aapt-hub/orderservice-assessment)
 
-.NET 8 minimal web API built with a multi-stage `Dockerfile`, scanned with Trivy, published to GitHub Container Registry (`ghcr.io`), and verified on `arc02`.
+ASP.NET Core (.NET 8) `OrderService` assessment implementation covering service scaffolding, dependency and container vulnerability scanning, multi-stage containerization, GitHub Actions CI/CD with `workflow_dispatch` and caching, deployment verification, pipeline diagramming, and `WORKLOG.md` engineering notes.
 
-## Endpoints
+## Service & Endpoints (Part 1)
+- ASP.NET Core Web API (`OrderService`) exposing `GET /health` (`200 OK` JSON `{"status":"healthy"}`) and `GET /version` (reads `APP_VERSION`, defaulting to `"dev"`), verified locally and in integration tests (`OrderService.Tests/EndpointTests.cs`).
 
-- `GET /health` - Returns HTTP `200 OK` with `{"status":"healthy"}`.
-- `GET /version` - Returns HTTP `200 OK` with `{"application":"OrderService","version":"<APP_VERSION>"}` (defaults to `"dev"` when `APP_VERSION` is unset).
+## Vulnerability Scanning & Containerization (Part 2)
+- Dependency checks via `dotnet list package --vulnerable --include-transitive` and container image scanning with Trivy (`--severity HIGH,CRITICAL --ignore-unfixed --exit-code 1`).
+- Multi-stage `Dockerfile` using .NET 8 SDK for build/test and Debian 12 runtime (`mcr.microsoft.com/dotnet/aspnet:8.0`) on port `8080`, running as non-root `appuser` (`UID 10001`) with `/var/lib/apt/lists/*` cleaned and `bin/`, `obj/`, and `TestResults/` excluded via `.gitignore` and `.dockerignore`.
+- Patched 10 fixable `HIGH` Debian 12.15 CVEs (`CVE-2026-136270` and `CVE-2026-53613`) in commit `ce51120` after run `48591572811` (`3d5d75f`), reaching `0` `HIGH`/`CRITICAL` fixable findings across OS and `.NET` dependency targets.
 
-## Local Build & Run
+## GitHub Actions CI/CD & Deployment (Parts 3 & 4)
+- `.github/workflows/ci.yml` runs on `push` / `pull_request` to `main` and `workflow_dispatch` (`redeploy_only` and `image_tag`) across `format-build-test-deps`, `docker-build-and-scan` (blocking gate), `push-to-ghcr` (`main` only), and `deploy` (`main` or `redeploy_only`, pulling GHCR image, recreating `orderservice-prod` on port `8080`, and verifying `/health` and `/version`).
+- NuGet caching is configured alongside build/test/scan steps, and run `48596461905` on `main` (`b8f93f9`) passed all four jobs.
 
-```bash
-dotnet restore
-dotnet format --verify-no-changes
-dotnet build -c Release --no-restore
-dotnet test -c Release --no-build
-APP_VERSION=dev dotnet run --urls http://localhost:8080
-```
+## Documentation & Submission Artifacts (Part 5)
+- `WORKLOG.md` records commands, failures, fixes, container non-root and restart/health-rollback trade-offs, and written answers on parallel vs. sequential checks, secrets/blast radius, `--ignore-unfixed` gaps for newly fixable CVEs, and scaling beyond a single `docker run` container.
+- `docs/ci-pipeline.md` contains the Mermaid diagram showing triggers, jobs, `needs:` dependencies, and gating vs. report-only steps.
 
-## Docker & `arc02` Deployment
-
-The `Dockerfile` builds and publishes `OrderService` in a .NET 8 SDK stage, then runs it in a Debian 12 `aspnet:8.0` runtime stage as non-root user `appuser` (`UID 10001`) on port `8080`.
-
-```bash
-IMAGE_TAG="c735ce339f133827c47145591678c9fda3a18eb1"
-IMAGE_REF="ghcr.io/aapt-hub/orderservice:${IMAGE_TAG}"
-
-docker pull "${IMAGE_REF}"
-docker rm -f orderservice-prod 2>/dev/null || true
-docker run -d --name orderservice-prod \
-  -p 8080:8080 \
-  -e APP_VERSION="${IMAGE_TAG}" \
-  "${IMAGE_REF}"
-
-curl -sf http://localhost:8080/health && echo
-curl -sf http://localhost:8080/version && echo
-```
-
-## CI/CD Workflow (`.github/workflows/ci.yml`)
-
-- **`format-build-test-deps`:** Restores/caches NuGet packages, checks formatting (`dotnet format --verify-no-changes`), builds in `Release`, runs `dotnet test`, and checks vulnerable NuGet packages.
-- **`docker-build-and-scan`:** Builds the Docker image, loads it into the local daemon, runs Trivy (`HIGH,CRITICAL`, `ignore-unfixed: true`) as a blocking gate, and uploads the scanned image artifact.
-- **`push-to-ghcr`:** Runs on `main` pushes (when `redeploy_only` is false) and pushes `:<sha>` and `:latest` tags to `ghcr.io/aapt-hub/orderservice`.
-- **`deploy`:** Runs on `main` pushes after `push-to-ghcr` succeeds, or on `workflow_dispatch` with `redeploy_only=true` and `image_tag` set to an existing tag, then verifies `/health` and `/version`.
+## Documentation & Submission Artifacts (Part 5)
+- WORKLOG.md records commands, failures, fixes, container non-root and restart/health-rollback trade-offs, and written answers on parallel vs. sequential checks, secrets/blast radius, --ignore-unfixed gaps for newly fixable CVEs, and scaling beyond a single docker run container.
+- docs/ci-pipeline.md contains the Mermaid diagram showing triggers, jobs, needs: dependencies, and gating vs. report-only steps.
