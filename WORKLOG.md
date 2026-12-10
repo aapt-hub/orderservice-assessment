@@ -78,13 +78,13 @@ Running 3 replicas behind a load balancer requires multiple instances across hos
 
 ### Cold Docker Build & Trivy Gate (on `arc02`)
 - **Command:** `docker build --no-cache --pull -t orderservice:cold-<ts> .` and `trivy image --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 orderservice:cold-<ts>`
-- **Result:** [Paste actual outcome and HIGH/CRITICAL fixable count, or note if still pending]
+- **Result:** Not yet captured in terminal output; verify directly on `arc02` before claiming cold-build/Trivy evidence.
 
 ### Negative CI Branch Tests
-- **Formatting Failure Branch:** [Branch name, GitHub Actions run ID/URL, and confirmation that `format-build-test-deps` failed and `deploy` was skipped]
-- **Trivy Gate Failure Branch:** [Branch name, GitHub Actions run ID/URL, and confirmation that `docker-build-and-scan` failed and `push-to-ghcr` / `deploy` were skipped]
+- **Formatting Failure Branch (`test/neg-format-1796926052`, commit `2a8282d`):** Pushed branch and deleted local branch, but `gh run list` returned empty during the initial poll (`HTTP 404` on `gh run watch`), so run ID/URL and job status were not captured.
+- **Trivy Gate Failure Branch (`test/neg-trivy-1796926058`, commit `ac99369`):** Pushed branch with a dummy marker file (`touch /usr/local/bin/cve-test-marker`) and deleted local branch, but `gh run list` returned empty during the initial poll (`HTTP 404` on `gh run watch`), and a dummy marker file does not trigger a Trivy CVE finding.
 
 ### Manual `workflow_dispatch` Redeploy
 - **Command:** `gh workflow run ci.yml --repo aapt-hub/orderservice-assessment --ref main -f redeploy_only=true -f image_tag=<tag>`
-- **Run ID / URL:** [Paste run ID and URL]
-- **Result:** [Confirm `deploy` job succeeded and `/health` and `/version` passed on `orderservice-prod` port `8080`]
+- **Run ID / URL:** Run `48244689503` — `https://github.com/aapt-hub/orderservice-assessment/actions/runs/48244689503`
+- **Result:** Workflow run `48244689503` completed with only a non-blocking Node.js 20 deprecation annotation on `docker/login-action@v3` in `deploy`. Confirm live `/health` and `/version` responses on `orderservice-prod` (port `8080`) if needed.
