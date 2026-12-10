@@ -73,3 +73,18 @@ Running 3 replicas behind a load balancer requires multiple instances across hos
 ### Engineering Notes
 - arc02 is an EL10 host managed with dnf (checked via dnf check-update; no pending updates), whereas container runtime patches apply inside the Debian 12 image build.
 - Using --ignore-unfixed avoids blocking on unpatched advisories while gating on newly fixable CVEs as vendor updates become available.
+
+## Verification & Evidence Log
+
+### Cold Docker Build & Trivy Gate (on `arc02`)
+- **Command:** `docker build --no-cache --pull -t orderservice:cold-<ts> .` and `trivy image --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 orderservice:cold-<ts>`
+- **Result:** [Paste actual outcome and HIGH/CRITICAL fixable count, or note if still pending]
+
+### Negative CI Branch Tests
+- **Formatting Failure Branch:** [Branch name, GitHub Actions run ID/URL, and confirmation that `format-build-test-deps` failed and `deploy` was skipped]
+- **Trivy Gate Failure Branch:** [Branch name, GitHub Actions run ID/URL, and confirmation that `docker-build-and-scan` failed and `push-to-ghcr` / `deploy` were skipped]
+
+### Manual `workflow_dispatch` Redeploy
+- **Command:** `gh workflow run ci.yml --repo aapt-hub/orderservice-assessment --ref main -f redeploy_only=true -f image_tag=<tag>`
+- **Run ID / URL:** [Paste run ID and URL]
+- **Result:** [Confirm `deploy` job succeeded and `/health` and `/version` passed on `orderservice-prod` port `8080`]
