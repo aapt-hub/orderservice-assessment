@@ -58,3 +58,18 @@ Running 3 replicas behind a load balancer requires multiple instances across hos
 - Updated `.gitignore` (`d62f059`, `6883986`) to exclude `bin/`, `obj/`, `TestResults/`, `**/bin/`, and `**/obj/`, and removed tracked build outputs from Git history on `main`.
 - Updated `.dockerignore` (`191be79`) to exclude `TestResults/`, `**/bin/`, and `**/obj/` from the Docker build context.
 - Verified `dotnet format --verify-no-changes`, `dotnet build -c Release`, `dotnet test -c Release --no-build` (2 passed, 0 failed), and a local multi-stage `docker build` (`orderservice-local-check`), then confirmed `orderservice-prod` is running on port `8080` (`200 OK` on `/health` and `/version`) with repository `HEAD` at `191be79c39aa4833082b4648e1bb8eb386316f93`.
+
+## 2026-12-10 - Trivy OS Gate Failure on 3d5d75f, Runtime Patch (ce51120), and Green CI Run (48594294748)
+
+### Summary
+- Failed CI run 48591572811 on main (commit 3d5d75f) passed format-build-test-deps but failed in docker-build-and-scan at the Trivy gate (HIGH,CRITICAL, fixable only, exit-code 1).
+- All .NET targets (OrderService.deps.json, Microsoft.AspNetCore.App 8.0.34, Microsoft.NETCore.App 8.0.34) reported 0 vulnerabilities, while Debian 12.15 in mcr.microsoft.com/dotnet/aspnet:8.0 had 10 fixable HIGH CVEs (0 CRITICAL): CVE-2026-136270 and CVE-2026-53613.
+
+### Resolution & Verification
+- Patched the Debian 12 runtime stage in Dockerfile (commit ce51120) to install fixed packages for CVE-2026-136270 and CVE-2026-53613 alongside existing runtime packages, removed /var/lib/apt/lists/*, and ran as non-root appuser (UID 10001).
+- Local cold build (--pull --no-cache) and Trivy scan (--severity HIGH,CRITICAL --ignore-unfixed --exit-code 1) reported 0 vulnerabilities across all OS and .NET targets.
+- CI run 48594294748 on main (ce51120) succeeded across format-build-test-deps (40s), docker-build-and-scan (1m12s), push-to-ghcr (18s), and deploy (13s).
+
+### Engineering Notes
+- arc02 is an EL10 host managed with dnf (checked via dnf check-update; no pending updates), whereas container runtime patches apply inside the Debian 12 image build.
+- Using --ignore-unfixed avoids blocking on unpatched advisories while gating on newly fixable CVEs as vendor updates become available.
