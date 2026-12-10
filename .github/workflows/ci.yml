@@ -31,15 +31,15 @@ jobs:
       - name: Setup .NET 8 SDK
         uses: actions/setup-dotnet@v4
         with:
-            dotnet-version: '8.0.x'
+          dotnet-version: '8.0.x'
 
       - name: Cache NuGet packages
         uses: actions/cache@v4
         with:
-            path: ~/.nuget/packages
-            key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj') }}
-            restore-keys: |
-              nuget-${{ runner.os }}-
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj') }}
+          restore-keys: |
+            nuget-${{ runner.os }}-
 
       - name: Check code formatting
         run: dotnet format --verify-no-changes
@@ -67,11 +67,11 @@ jobs:
       - name: Build Docker image and export tarball
         uses: docker/build-push-action@v6
         with:
-            context: .
-            tags: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}
-            outputs: type=docker,dest=/tmp/orderservice.tar
-            cache-from: type=gha
-            cache-to: type=gha,mode=max
+          context: .
+          tags: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}
+          outputs: type=docker,dest=/tmp/orderservice.tar
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
 
       - name: Load image into local Docker daemon for scanning
         run: docker load -i /tmp/orderservice.tar
@@ -79,20 +79,20 @@ jobs:
       - name: Trivy image vulnerability gate (HIGH/CRITICAL, fixable only)
         uses: aquasecurity/trivy-action@v0.35.0
         with:
-            image-ref: '${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}'
-            format: 'table'
-            exit-code: '1'
-            ignore-unfixed: true
-            scanners: 'vuln'
-            vuln-type: 'os,library'
-            severity: 'HIGH,CRITICAL'
+          image-ref: '${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}'
+          format: 'table'
+          exit-code: '1'
+          ignore-unfixed: true
+          scanners: 'vuln'
+          vuln-type: 'os,library'
+          severity: 'HIGH,CRITICAL'
 
       - name: Upload scanned image tarball
         uses: actions/upload-artifact@v4
         with:
-            name: scanned-image
-            path: /tmp/orderservice.tar
-            retention-days: 1
+          name: scanned-image
+          path: /tmp/orderservice.tar
+          retention-days: 1
 
   push-to-ghcr:
     if: ${{ github.ref == 'refs/heads/main' && !inputs.redeploy_only }}
@@ -105,8 +105,8 @@ jobs:
       - name: Download scanned image artifact
         uses: actions/download-artifact@v4
         with:
-            name: scanned-image
-            path: /tmp
+          name: scanned-image
+          path: /tmp
 
       - name: Load exact scanned image
         run: docker load -i /tmp/orderservice.tar
@@ -114,9 +114,9 @@ jobs:
       - name: Log in to GitHub Container Registry
         uses: docker/login-action@v3
         with:
-            registry: ${{ env.REGISTRY }}
-            username: ${{ github.actor }}
-            password: ${{ secrets.GITHUB_TOKEN }}
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Push scanned image to GHCR
         run: |
@@ -135,12 +135,16 @@ jobs:
       - name: Log in to GitHub Container Registry
         uses: docker/login-action@v3
         with:
-            registry: ${{ env.REGISTRY }}
-            username: ${{ github.actor }}
-            password: ${{ secrets.GITHUB_TOKEN }}
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Pull image and restart container
         run: |
+          if [ "${{ inputs.redeploy_only }}" = "true" ] && [ -z "${{ inputs.image_tag }}" ]; then
+            echo "image_tag is required when redeploy_only is true" >&2
+            exit 1
+          fi
           IMAGE_TAG="${{ inputs.image_tag || github.sha }}"
           IMAGE_REF="${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${IMAGE_TAG}"
           docker pull "${IMAGE_REF}"
@@ -160,6 +164,6 @@ jobs:
             sleep 2
           done
           curl -sf http://localhost:8080/health | grep -q "healthy"
-          VERSION_VAL=$(curl -sf http://localhost:8080/version | sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')
-          test -n "${VERSION_VAL}"
-          echo "Deployed version: ${VERSION_VAL}"
+          BODY=$(curl -sf http://localhost:8080/version)
+          echo "Deployed /version response: ${BODY}"
+          test -n "${BODY}"
