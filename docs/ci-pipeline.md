@@ -10,7 +10,7 @@ flowchart TD
 
   subgraph Job1["Job 1: format-build-test-deps"]
     J1C["if: !inputs.redeploy_only"]
-    J1S["Checkout + .NET 8 SDK + NuGet Cache\ndotnet format --verify-no-changes (GATING)\ndotnet build -c Release --no-restore (GATING)\ndotnet test -c Release --no-build (GATING)\ndotnet list package --vulnerable --include-transitive (REPORT-ONLY)"]
+    J1S["Checkout + .NET 8 SDK + NuGet Cache\ndotnet format --verify-no-changes (both projects) (GATING)\ndotnet build OrderService.Tests/OrderService.Tests.csproj -c Release (GATING)\ndotnet test OrderService.Tests/OrderService.Tests.csproj -c Release --no-build (GATING)\ndotnet list package --vulnerable --include-transitive (REPORT-ONLY)"]
   end
 
   subgraph Job2["Job 2: docker-build-and-scan"]
@@ -25,7 +25,7 @@ flowchart TD
 
   subgraph Job4["Job 4: deploy"]
     J4C["if: !cancelled() &&\n((main && push-to-ghcr == success) ||\n(redeploy_only && push-to-ghcr == skipped))\nneeds: push-to-ghcr\npermissions: contents:read, packages:read"]
-    J4S["GHCR login\nResolve IMAGE_TAG (image_tag or github.sha)\ndocker pull + recreate orderservice-prod (:8080)\nRetry GET /health ('healthy') + GET /version (GATING)"]
+    J4S["GHCR login\nResolve IMAGE_TAG (image_tag or github.sha)\ndocker pull + recreate orderservice-prod (:8080)\nRetry GET /health ('healthy')\nGET /version version == IMAGE_TAG (GATING)"]
   end
 
   P --> J1C

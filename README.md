@@ -4,7 +4,7 @@ Containerized .NET 8 ASP.NET Core Web API (`OrderService`) built, tested, vulner
 
 ## Part 1 — Service & Endpoints
 - ASP.NET Core Web API (`OrderService`, `--use-controllers false`) exposing `GET /health` (`200 OK`, JSON `{"status":"healthy"}`) and `GET /version` (reads `APP_VERSION` environment variable, defaulting to `"dev"`).
-- Verified locally (`dotnet run` + `curl` with and without `APP_VERSION`) and covered by xUnit integration tests in `OrderService.Tests/EndpointTests.cs`.
+- Verified locally (`dotnet run` + `curl` with and without `APP_VERSION`) and covered by xUnit integration tests in `OrderService.Tests/EndpointTests.cs`. Executed in CI as a gating step (2/2 passing, run `49234579747`).
 
 ## Part 2 — Vulnerability Scanning & Containerization
 - Dependency scanning via `dotnet list package --vulnerable --include-transitive` and image scanning via Trivy (`--severity HIGH,CRITICAL --ignore-unfixed --exit-code 1`).
@@ -13,11 +13,11 @@ Containerized .NET 8 ASP.NET Core Web API (`OrderService`) built, tested, vulner
 
 ## Part 3 & Part 4 — GitHub Actions CI/CD & Deployment
 - `.github/workflows/ci.yml` triggers on `push` and `pull_request` to `main` plus `workflow_dispatch` (`redeploy_only` and `image_tag`), with NuGet caching and `needs:` dependencies across:
-  - `format-build-test-deps`: `dotnet format --verify-no-changes` (gating), `dotnet build -c Release --no-restore` (gating), `dotnet test -c Release --no-build` (gating), and `dotnet list package --vulnerable --include-transitive` (report-only).
+  - `format-build-test-deps`: `dotnet format --verify-no-changes` on both projects (gating), `dotnet build OrderService.Tests/OrderService.Tests.csproj -c Release` (gating), `dotnet test OrderService.Tests/OrderService.Tests.csproj -c Release --no-build` (gating), and `dotnet list package --vulnerable --include-transitive` (report-only).
   - `docker-build-and-scan`: builds image tarball, loads image, runs blocking Trivy `HIGH`/`CRITICAL` fixable scan, and uploads `scanned-image`.
   - `push-to-ghcr`: runs on `main` pushes (`!inputs.redeploy_only`) to push `:sha` and `:latest` tags to GHCR.
-  - `deploy`: runs on `main` or manual `redeploy_only`, pulls the image, idempotently stops/removes any existing `orderservice-prod` container, runs `orderservice-prod` on port `8080` with `APP_VERSION`, and verifies `/health` and `/version`.
-- Latest `main` workflow run `48599215782` succeeded across all jobs.
+  - `deploy`: runs on `main` or manual `redeploy_only`, pulls the image, idempotently stops/removes any existing `orderservice-prod` container, and runs `orderservice-prod` on port `8080` with `APP_VERSION` set to the image tag; verification retries `GET /health` up to 10 times (2s apart) requiring a `healthy` body, then requires the `version` property of `GET /version` to equal the deployed image tag (ci.yml deploy job).
+`main` pipeline validated by run `49234579747` (commit `4ae78cf`, 2026-12-14), all four jobs green: 2/2 xUnit tests passed, Trivy gate 0 HIGH/CRITICAL fixable, `/version` matched the deployed tag.
 
 ## Part 5 — Diagram, Worklog & Submission Artifacts
 - `docs/ci-pipeline.md`: Mermaid diagram of triggers, jobs, `needs:` edges, and gating vs. report-only steps.

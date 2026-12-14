@@ -13,13 +13,13 @@ Running Log: Commands, Decisions, What Didn't Work & Trade-offs
 - Before (9.0.1): NuGet reported High (GHSA-5crp-9r3c-p9vr) and Trivy reported 1 HIGH finding (CVE-2024-21907, fixed in 13.0.1) in app/OrderService.deps.json (0 on Debian 12.15 and .NET 8.0.34 shared runtimes).
 - After (13.0.1): Rebuilt image and re-ran Trivy (--severity HIGH,CRITICAL --ignore-unfixed), reducing app/OrderService.deps.json findings to 0.
 3. Evidence Status Summary
-- Verified: Manual workflow_dispatch redeploy (redeploy_only=true with existing image tag in run 48244689503), CONTRIBUTING.md addition (36bb86e), and main CI run 48608630626 passing all four jobs (format-build-test-deps, docker-build-and-scan, push-to-ghcr, deploy).
+- Verified: Manual workflow_dispatch redeploy (redeploy_only=true with existing image tag in run 48244689503), CONTRIBUTING.md addition (36bb86e), and main CI run 48608630626 passing all four jobs (format-build-test-deps, docker-build-and-scan, push-to-ghcr, deploy). Superseded by later green main runs; most recent verified: 49234579747 (4ae78cf) as of 2026-12-14, including the /version == IMAGE_TAG equality assertion and HEALTHCHECK build.
 - Pending / Not Yet Captured:
   - Cold Docker build (--no-cache --pull) and Trivy scan on arc02 (not yet captured in terminal output).
   - Negative CI tests on branches (formatting failure and vulnerable package Trivy gate failure skipping deploy): prior attempts on test/neg-format-1796926052 (2a8282d) and test/neg-trivy-1796926058 (ac99369) hit empty gh run list / HTTP 404 during polling, and touch /usr/local/bin/cve-test-marker does not trigger a Trivy CVE.
 4. CONTRIBUTING.md & Main Pipeline Run (36bb86e / 48608630626)
 - Added CONTRIBUTING.md in commit 36bb86e covering prerequisites, local setup/testing, container/Trivy checks, and PR/CI workflows.
-- Main CI run 48608630626 (https://github.com/aapt-hub/orderservice-assessment/actions/runs/48608630626) succeeded across format-build-test-deps (41s), docker-build-and-scan (1m8s), push-to-ghcr (12s), and deploy (15s).
+- Main CI run 48608630626 (https://github.com/aapt-hub/orderservice-assessment/actions/runs/48608630626) succeeded across format-build-test-deps (41s), docker-build-and-scan (1m8s), push-to-ghcr (12s), and deploy (15s). (Historical record for commit 36bb86e; superseded - most recent verified green main run: 49234579747 on 4ae78cf, 2026-12-14.)
 Written Answers
 5. Running as root & USER appuser changes
 Running as root inside a container increases host-kernel risk if a container escape or service vulnerability occurs without strong isolation. Using USER appuser required running apt-get and useradd (UID 10001, /usr/sbin/nologin) as root first, copying /app with --chown=appuser:appuser, switching to USER appuser before ENTRYPOINT, and binding to non-privileged port 8080.
