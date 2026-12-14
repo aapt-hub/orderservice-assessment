@@ -149,6 +149,7 @@ jobs:
           fi
           IMAGE_TAG="${{ inputs.image_tag || github.sha }}"
           IMAGE_REF="${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${IMAGE_TAG}"
+          echo "IMAGE_TAG=${IMAGE_TAG}" >> "$GITHUB_ENV"
           docker pull "${IMAGE_REF}"
           docker stop orderservice-prod 2>/dev/null || true
           docker rm orderservice-prod 2>/dev/null || true
@@ -168,4 +169,7 @@ jobs:
           curl -sf http://localhost:8080/health | grep -q "healthy"
           BODY=$(curl -sf http://localhost:8080/version)
           echo "Deployed /version response: ${BODY}"
-          test -n "${BODY}"
+          DEPLOYED_VERSION=$(printf '%s' "${BODY}" | jq -er '.version')
+          echo "Expected version (IMAGE_TAG): ${IMAGE_TAG}; deployed /version: ${DEPLOYED_VERSION}"
+          test -n "${DEPLOYED_VERSION}"
+          test "${DEPLOYED_VERSION}" = "${IMAGE_TAG}"

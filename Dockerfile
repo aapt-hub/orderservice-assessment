@@ -13,6 +13,7 @@ ENV ASPNETCORE_URLS=http://+:8080
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         bsdutils \
+        curl \
         libblkid1 \
         libc-bin \
         libc6 \
@@ -35,4 +36,6 @@ COPY --from=build --chown=appuser:appuser /app/publish ./
 
 USER appuser
 EXPOSE 8080
+HEALTHCHECK --interval=30s --timeout=3s --retries=3 --start-period=10s \
+  CMD curl -sf http://127.0.0.1:8080/health || exit 1
 ENTRYPOINT ["dotnet", "OrderService.dll"]
